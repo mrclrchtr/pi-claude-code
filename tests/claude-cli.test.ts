@@ -3,6 +3,7 @@ import * as http from "node:http";
 import { chmod, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import test from "node:test";
 import { isRetryableAssistantError, type AssistantMessage } from "@earendil-works/pi-ai";
 import {
@@ -12,6 +13,7 @@ import {
   getClaudeStatus,
   rewriteInitialRequest,
   runClaudeRequest,
+  writeFrame,
 } from "../src/claude-cli.ts";
 import * as claudeCli from "../src/claude-cli.ts";
 import type { NativeFrame } from "../src/native-types.ts";
@@ -1253,4 +1255,14 @@ test("drops Claude Code's date reminder from the middle so warm and fresh turns 
   assert.deepEqual(withoutMarkers(warm), withoutMarkers(fresh.slice(0, -1)));
   assert.deepEqual(withoutMarkers(fresh.at(-1)), date("25"));
   assert.deepEqual(withoutMarkers(warm[1]), history[1]);
+});
+
+test("backpressured frame writes leave no listeners on stdin", async () => {
+  // A tiny buffer makes every write wait for "drain".
+  const stdin = new Writable({ highWaterMark: 1, write: (_chunk, _encoding, done) => setImmediate(done) });
+  const child = { stdin } as unknown as Parameters<typeof writeFrame>[0];
+  const before = { drain: stdin.listenerCount("drain"), error: stdin.listenerCount("error") };
+  const frame: NativeFrame = { type: "user", message: { role: "user", content: [{ type: "text", text: "x" }] } };
+  for (let i = 0; i < 12; i++) await writeFrame(child, frame);
+  assert.deepEqual({ drain: stdin.listenerCount("drain"), error: stdin.listenerCount("error") }, before);
 });
