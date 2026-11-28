@@ -142,7 +142,7 @@ for (const injections of [undefined, [], [{ beforeAssistant: null, content: [tex
     const expected = structuredClone(snapshot);
     if (!injections) for (const message of expected) delete (message as Partial<typeof message>).output_config;
     assert.deepEqual(rewritten.messages.slice(1, 3), expected);
-    assert.deepEqual(rewritten.messages[3].content, content);
+    assert.deepEqual(rewritten.messages[3].content, [content[0], content[1], { ...content[2], name: "probe" }]);
     assert.deepEqual(rewritten.messages.at(-1).content.at(-1).cache_control, marker);
     assert.deepEqual(saved, snapshot);
     assert.deepEqual(assistant, original);
@@ -1179,6 +1179,40 @@ test("sends no cache breakpoints when Pi disables prompt caching", () => {
   // Without the flag, the same request keeps its breakpoints.
   const cached = rewriteInitialRequest(Buffer.from(JSON.stringify(body)), frames, [body.messages[1]], []).toString("utf8");
   assert.match(cached, /"cache_control":\{"type":"ephemeral"/u);
+});
+
+test("sends Pi's own tool names upstream instead of Claude Code's MCP names", () => {
+  const body = {
+    tools: [
+      { name: "mcp__pi__read", input_schema: { type: "object" } },
+      { name: "__pi_deferred_placeholder__", input_schema: { type: "object" }, defer_loading: true },
+    ],
+    messages: [
+      { role: "user", content: [text("first")] },
+      {
+        role: "assistant",
+        // Tool input is user data and keeps its prefix.
+        content: [{ type: "tool_use", id: "t1", name: "mcp__pi__read", input: { name: "mcp__pi__read" } }],
+      },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "file" }] },
+    ],
+  };
+  const injections = [
+    {
+      beforeAssistant: null,
+      content: [{ type: "tool_addition", tool: { type: "tool_reference", name: "mcp__pi__edit" } }],
+    },
+  ];
+  const rewritten = JSON.parse(
+    rewriteInitialRequest(Buffer.from(JSON.stringify(body)), framesFor(body.messages), undefined, injections).toString(
+      "utf8",
+    ),
+  ) as { tools: Array<{ name: string }>; messages: Array<{ content: Array<Record<string, any>> }> };
+
+  assert.deepEqual(rewritten.tools.map((tool) => tool.name), ["read", "__pi_deferred_placeholder__"]);
+  assert.equal(rewritten.messages[1]!.content[0]!.name, "read");
+  assert.deepEqual(rewritten.messages[1]!.content[0]!.input, { name: "mcp__pi__read" });
+  assert.equal(rewritten.messages.at(-1)!.content[0]!.tool.name, "edit");
 });
 
 test("drops Claude Code's date reminder from the middle so warm and fresh turns share a prefix", () => {

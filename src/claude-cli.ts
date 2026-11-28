@@ -19,7 +19,7 @@ import type {
   NativeResult,
   NativeUsage,
 } from "./native-types.ts";
-import type { NativeSystemInjection, ToolManifestEntry } from "./transcript.ts";
+import { TOOL_PREFIX, type NativeSystemInjection, type ToolManifestEntry } from "./transcript.ts";
 
 export const INSTALL_HINT =
   "Claude Code is not installed. Install it with `npm install -g @anthropic-ai/claude-code` " +
@@ -985,6 +985,37 @@ function removeCacheBreakpoints(payload: { messages?: unknown; system?: unknown;
   for (const block of markers) delete block.cache_control;
 }
 
+function unprefixed(name: unknown): unknown {
+  return typeof name === "string" && name.startsWith(TOOL_PREFIX) ? name.slice(TOOL_PREFIX.length) : name;
+}
+
+function unprefixToolReference(value: unknown): void {
+  if (isBlock(value) && value.type === "tool_reference") value.name = unprefixed(value.name);
+}
+
+/**
+ * Claude Code only knows Pi's tools as MCP tools of the inert `pi` server, so it names them
+ * `mcp__pi__<name>`. The model sees Pi's own names instead: Pi's prompt refers to them that way,
+ * and the prefix makes them look like third-party integrations. Pi accepts either name in replies.
+ */
+export function unprefixToolNames(payload: { messages?: unknown; tools?: unknown }): void {
+  if (Array.isArray(payload.tools)) {
+    for (const tool of payload.tools) if (isBlock(tool)) tool.name = unprefixed(tool.name);
+  }
+  if (!Array.isArray(payload.messages)) return;
+  for (const message of payload.messages as NativeRequestMessage[]) {
+    if (!Array.isArray(message?.content)) continue;
+    for (const block of message.content) {
+      if (!isBlock(block)) continue;
+      if (block.type === "tool_use") block.name = unprefixed(block.name);
+      else if (block.type === "tool_addition" || block.type === "tool_removal") unprefixToolReference(block.tool);
+      else if (block.type === "tool_result" && Array.isArray(block.content)) {
+        for (const item of block.content) unprefixToolReference(item);
+      }
+    }
+  }
+}
+
 export function rewriteInitialRequest(
   body: Buffer,
   frames: NativeFrame[],
@@ -1041,6 +1072,7 @@ export function rewriteInitialRequest(
     if (initialSystemMessages?.length || nativeSystemInjections) setReplayCacheBreakpoints(messages!);
     capCacheBreakpoints(payload);
   }
+  unprefixToolNames(payload);
 
   return Buffer.from(JSON.stringify(payload));
 }
