@@ -55,6 +55,12 @@ flowchart TD
 | local | fix: drop Claude Code's date reminder from the middle of the history | branch `fix/date-reminder`, linked from upstream issue #34 |
 | local | feat: dump relay requests to PI_CLAUDE_CODE_DEBUG_DIR for cache-miss diagnosis | no upstream PR yet |
 | local | fix: show the model Pi's tool names instead of Claude Code's MCP names | no upstream PR yet |
+| BIGGASSS fork PR #4 `96fd974` | fix: skip (no content) assistant turns that Claude Code drops from requests (#30) | fork-only, upstream issue #30 |
+| BIGGASSS fork PR #4 `b44707c` | fix: separate consecutive user messages merged into one native message (#63) | fork-only, upstream issue #63 |
+| BIGGASSS fork PR #4 `e970c4a` | fix: remove the stdin error listener after each backpressured frame write (#62) | fork-only, upstream issue #62 |
+| upstream PR #67 (via BIGGASSS fork) | fix: parse array/object tool arguments the model sent as JSON strings | open upstream |
+| upstream PR #44 (via BIGGASSS fork) | fix: canonicalize tool name casing and let consumer errors in the relay surface as themselves | open upstream |
+| BIGGASSS fork `424f358` | fix: stop Claude Code workers with SIGTERM before SIGKILL (#50) | fork-only, upstream issue #50 |
 
 Update this table when you add or drop a change.
 
