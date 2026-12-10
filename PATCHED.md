@@ -64,6 +64,22 @@ flowchart TD
 
 Update this table when you add or drop a change.
 
+## Reviewed, not applied
+
+Open upstream PRs that were checked and deliberately left out. Skip them in
+the next review unless their head commit changed (`git fetch upstream
+pull/<N>/head` and compare with the commit listed here).
+
+| Upstream PR | Head | Reviewed | Reason |
+| --- | --- | --- | --- |
+| #76 cap replay requests at four cache breakpoints | `2397392` | 2026-12-10 | Covered by #41 (`capCacheBreakpoints`): the PR's 576-shape test stays at ≤ 4 markers on `patched`. Only marker placement differs (keeps one on the last user message), which is valid. |
+| #78 accept a string first user message | `30c7009` | 2026-12-10 | Covered by #32. |
+| #80 keep-alive upstream connections and pre-warmed tool workers | `4be5d95` | 2026-12-10 | ~360 lines of worker lifecycle code with race risks; conflicts with the one-shot warming replay, `/reload` close, and #26 in `turn-relay.ts`. No latency measurement. Reconsider only with numbers, ideally split. |
+| #81 name the reset time when a plan limit rejects a turn | `ae41ebc` | 2026-12-10 | Only changes the error text; Pi's auto-retry ignores it and still backs off on "429". The footer already shows the reset. Better: a local fix that words a rejected plan limit as non-retryable (e.g. matching Pi's "quota exceeded" pattern). |
+| #82 stop workers with SIGTERM | `11af8a7` | 2026-12-10 | Covered by BIGGASSS `424f358` (SIGTERM, 2 s grace, non-blocking `close()`). |
+| #83 alias tool names Claude Code cannot accept | `1b4dd4d` | 2026-12-10 | Only needed for Pi tool names over 50 characters (currently none). Conflicts with the tool-name prefix fix and #44; the model would see hashed aliases. |
+| #85 send error tool results with images as text | `54e307b` | 2026-12-10 | Covered by #58. |
+
 Before adding an upstream PR, review its diff for security (dependencies,
 network targets, process spawning, file and env access, hidden Unicode) and
 cherry-pick the reviewed head commit, not a moving branch.
